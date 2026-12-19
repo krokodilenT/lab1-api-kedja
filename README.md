@@ -20,7 +20,7 @@ python3 Lab1_Api_query.py
 4. Hämtar flaggan när hela kedjan godkänts - eller tar den direkt ur
    sista stegets svar om flaggan kommer där
 
-Varje step används direkt i nästa, därför går det inte att göra manuellt:
+Varje steg används direkt i nästa, därför går det inte att göra manuellt:
 token gäller bara mycket kort tid och sekvensen måste ske i exakt ordning.
 
 ## OBS

@@ -18,10 +18,22 @@ def hamta_json(sokvag, parametrar=None):
     try:
         svar = requests.get(BAS_URL + sokvag, params=parametrar, timeout=TIMEOUT)
         svar.raise_for_status()
-        return svar.json()
     except requests.exceptions.RequestException as fel:
         print(f"FEL vid GET {sokvag}: {fel}")
         return None
+    # .json() kastar sitt eget fel om svaret inte är giltig JSON, därför
+    # får den en egen try/except skild från nätverksfelen.
+    try:
+        data = svar.json()
+    except ValueError as fel:
+        print(f"FEL vid GET {sokvag}: svaret var inte giltig JSON ({fel})")
+        return None
+    if not isinstance(data, dict):
+        # Alla steg förväntar sig en dict - t.ex. en ren JSON-sträng
+        # ("ok") vore inte hanterbar och visar istället felet här.
+        print(f"FEL vid GET {sokvag}: oväntat svarformat:", data)
+        return None
+    return data
 
 
 def skicka_json(sokvag, data):
@@ -29,10 +41,18 @@ def skicka_json(sokvag, data):
     try:
         svar = requests.post(BAS_URL + sokvag, json=data, timeout=TIMEOUT)
         svar.raise_for_status()
-        return svar.json()
     except requests.exceptions.RequestException as fel:
         print(f"FEL vid POST {sokvag}: {fel}")
         return None
+    try:
+        svar_data = svar.json()
+    except ValueError as fel:
+        print(f"FEL vid POST {sokvag}: svaret var inte giltig JSON ({fel})")
+        return None
+    if not isinstance(svar_data, dict):
+        print(f"FEL vid POST {sokvag}: oväntat svarformat:", svar_data)
+        return None
+    return svar_data
 
 
 def hamta_token():
@@ -40,7 +60,7 @@ def hamta_token():
     data = skicka_json("/token", {"spelare": "lab1"})  # JUSTERA endpoint/body
     if data is None:
         return None
-    token = data.get("token") or ""  # skydd mot fält som finns men är null
+    token = data.get("token") or ""  # JUSTERA fältnamn + skydd mot null
     if not token:
         print("FEL: inget token-fält i svaret:", data)
     return token
@@ -52,16 +72,22 @@ def hamta_ledtrad(token):
 
 
 def tolka_ledtrad(text):
-    # Plockar ut första talet ur ledtrådstexten, t.ex. "siffran är 7".
+    # Plockar ut sista talet ur ledtrådstexten, t.ex.
+    # "Fråga 12: siffran är 7" -> "7". Vi tar SISTA talet eftersom
+    # ledtråden ofta innehåller andra nummer (frågenummer) före svaret.
     siffror = ""
+    senaste = ""
     for tecken in text:
         if tecken.isdigit():
             siffror = siffror + tecken
         elif siffror != "":
-            break  # talet är slut
-    if siffror == "":
+            senaste = siffror  # talet är slut - kom ihåg det
+            siffror = ""
+    if siffror != "":
+        senaste = siffror  # texten slutade på ett tal
+    if senaste == "":
         return text.strip()  # inget tal hittades - skicka texten rakt av
-    return siffror
+    return senaste
 
 
 def skicka_svar(token, id_nummer, svar):
@@ -74,12 +100,18 @@ def skicka_svar(token, id_nummer, svar):
 
 
 def hitta_flagga(data):
-    # Letar efter text i stil med "FLAG{...}" i ett JSON-svar.
-    # Svaret kan vara nästlat (dict inuti dict), så funktionen letar också
-    # inuti varje värde genom att kalla på sig själv.
+    # Letar efter flaggtext i stil med "FLAG{...}" i ett JSON-svar.
+    # Flaggan kan ligga mitt i en längre text (t.ex. "Grattis! Här är
+    # flaggan: FLAG{abc}"), därför letar vi efter "FLAG{" i texten och
+    # plockar ut ända till nästa }. Svaret kan också vara nästlat
+    # (dict inuti dict), så funktionen letar inuti varje värde genom
+    # att kalla på sig själv.
     if isinstance(data, str):
-        if data.startswith("FLAG{") and data.endswith("}"):
-            return data
+        start = data.find("FLAG{")
+        if start != -1:
+            slut = data.find("}", start)
+            if slut != -1:
+                return data[start:slut + 1]
         return ""
     if isinstance(data, dict):
         for varde in data.values():
@@ -114,8 +146,8 @@ def kora_kedjan():
     data = hamta_ledtrad(token)
     if data is None:
         return None
-    id_nummer = data.get("id") or 0
-    text = data.get("ledtrad") or data.get("text") or ""
+    id_nummer = data.get("id") or 0  # JUSTERA fältnamn
+    text = data.get("ledtrad") or data.get("text") or ""  # JUSTERA fältnamn
     svar = tolka_ledtrad(text)
     print(f"  Ledtråd: {text!r} -> svar: {svar!r}")
 
@@ -145,7 +177,7 @@ def main():
         flagga = kora_kedjan()
     if not flagga:
         print("\nKunde inte lösa hela kedjan. Läs felmeddelandena ovan.")
-        return
+        sys.exit(1)  # avslutningskod 1 så att felet syns utanför skriptet
     print("\n=== FLAGGA ===")
     print(flagga)
 
