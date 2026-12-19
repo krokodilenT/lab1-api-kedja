@@ -17,6 +17,7 @@ import sys
 import requests
 
 BAS_URL = sys.argv[1] if len(sys.argv) > 1 else "http://10.3.10.104:3000"
+BAS_URL = BAS_URL.rstrip("/")  # ta bort avslutande / så /api/token inte blir //api/token
 TIMEOUT = 10  # sekunder
 
 
@@ -130,7 +131,12 @@ def kora_kedjan():
     flag_data = hamta_flagga(token, secret)
     if flag_data is None:
         return None
-    return hitta_flagga(flag_data)
+    flagga = hitta_flagga(flag_data)
+    if not flagga:
+        # Enligt specen ska svaret innehålla "flag". Kommer vi hit saknas
+        # flaggtexten - skriv ut svaret så att felet syns direkt.
+        print("FEL: ingen flagga i svaret:", flag_data)
+    return flagga
 
 
 def main():
