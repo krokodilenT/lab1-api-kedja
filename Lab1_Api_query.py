@@ -140,14 +140,14 @@ def kora_kedjan():
 
 
 # ============================================================
-# Framgångskonst: belöningen när hela kedjan lösts. Krokodilen
-# kommer ordagrant från den tidigare uppgiften och "SUCCESS!"
-# är renderad en gång med pyfiglet (font="slant") och inbäddad
-# som text - då behövs inte pyfiglet när programmet ska köras.
+# Framgångskonst: belöningen när hela kedjan lösts. Krokodilen är
+# inbäddad som text och "SUCCESS!" är renderad en gång med pyfiglet
+# (font="slant") och också inbäddad som text - då behövs inte
+# pyfiglet när programmet ska köras.
 # ============================================================
-# Krokodilteckningen från tidigare uppgift (inbäddad ordagrant):
-# huvud med öga uppe till vänster, lång svans som sveper upp till höger,
-# vatten runt fötterna, blomma i nedre vänstra hörnet.
+# Krokodilteckningen (inbäddad ordagrant): huvud med öga uppe till
+# vänster, lång svans som sveper upp till höger, vatten runt
+# fötterna, blomma i nedre vänstra hörnet.
 KROKODIL = r"""
                                             ___.-----.______
                                   ___.-----'::::::::::::::::`---.___

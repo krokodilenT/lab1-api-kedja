@@ -41,11 +41,11 @@ exakt ordning.
 
 ## Framgångskonsten
 
-När hela kedjan lösts och flaggan skrivits ut visas som belöning
-krokodilteckningen från den tidigare uppgiften tillsammans med en
-"SUCCESS!"-banner. Konsten färgläggs om `colorama` råkar vara
-installerad; saknas den skrivs konsten utan färger. `requirements.txt`
-innehåller fortfarande bara `requests` - colorama är aldrig ett krav.
+När hela kedjan lösts och flaggan skrivits ut visas som belöning en
+krokodilteckning tillsammans med en "SUCCESS!"-banner. Konsten
+färgläggs om `colorama` råkar vara installerad; saknas den skrivs
+konsten utan färger. `requirements.txt` innehåller fortfarande bara
+`requests` - colorama är aldrig ett krav.
 
 ## OBS
 
