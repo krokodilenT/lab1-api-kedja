@@ -1,9 +1,10 @@
 # Lab1_Api_query.py
 # Löser flersteps-API:t på http://10.3.10.104:3000 och skriver ut flaggan.
 #
-# OBS! Endpoints och fältnamn nedan är tillsvidare ANTAGANDEN.
-# De justeras så snart den riktiga swagger-specen kan hämtas
-# (kör sond_api.py på en Tailscale-uppkopplad dator).
+# IP och port är nu bekräftade i uppgiften: API på http://10.3.10.104:3000
+# med swagger-dokumentation på /docs. Endpoints och fältnamn nedan är
+# tillsvidare ANTAGANDEN. De justeras så snart den riktiga swagger-specen
+# kan hämtas (kör sond_api.py på en Tailscale-uppkopplad dator).
 
 import sys
 import requests
@@ -72,12 +73,34 @@ def skicka_svar(token, id_nummer, svar):
     })
 
 
+def hitta_flagga(data):
+    # Letar efter text i stil med "FLAG{...}" i ett JSON-svar.
+    # Svaret kan vara nästlat (dict inuti dict), så funktionen letar också
+    # inuti varje värde genom att kalla på sig själv.
+    if isinstance(data, str):
+        if data.startswith("FLAG{") and data.endswith("}"):
+            return data
+        return ""
+    if isinstance(data, dict):
+        for varde in data.values():
+            flagga = hitta_flagga(varde)
+            if flagga:
+                return flagga
+    if isinstance(data, list):
+        for varde in data:
+            flagga = hitta_flagga(varde)
+            if flagga:
+                return flagga
+    return ""
+
+
 def hamta_flagga(token):
     # Steg 4: när kedjan är klar kan flaggan hämtas.
     data = hamta_json("/flagga", {"token": token})  # JUSTERA endpoint
     if data is None:
         return None
-    return data.get("flagga") or ""
+    # Flaggan kan heta t.ex. "flagga" eller "flag" - leta i hela svaret.
+    return hitta_flagga(data)
 
 
 def kora_kedjan():
@@ -101,6 +124,13 @@ def kora_kedjan():
     if resultat is None:
         return None
     print("  API:ets svar:", resultat)
+
+    # Enligt uppgiften får vi flaggan "när hela kedjan är rätt byggd".
+    # Därför kan flaggan komma direkt i svaret på sista steget.
+    # Leta först här - bara om den inte finns här provar vi /flagga.
+    flagga = hitta_flagga(resultat)
+    if flagga:
+        return flagga
 
     print("Steg 4: hämtar flaggan ...")
     return hamta_flagga(token)
