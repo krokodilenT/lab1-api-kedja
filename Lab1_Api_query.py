@@ -1,10 +1,17 @@
 # Lab1_Api_query.py
-# Löser flersteps-API:t på http://10.3.10.104:3000 och skriver ut flaggan.
+# Löser den tidskritiska API-kedjan på http://10.3.10.104:3000 och
+# skriver ut flaggan.
 #
-# IP och port är nu bekräftade i uppgiften: API på http://10.3.10.104:3000
-# med swagger-dokumentation på /docs. Endpoints och fältnamn nedan är
-# tillsvidare ANTAGANDEN. De justeras så snart den riktiga swagger-specen
-# kan hämtas (kör sond_api.py på en Tailscale-uppkopplad dator).
+# Kedjan enligt swagger-specen (/docs och /openapi.json):
+#   1) POST /api/token  -> kortlivad token (måste verifieras inom
+#                          verifyWithinMs, ca 5000 ms)
+#   2) POST /api/verify -> tokenet skickas i Authorization-rubriken
+#                          ("Bearer <token>"); svaret innehåller en
+#                          secret som gäller claimWithinMs (ca 2000 ms)
+#   3) POST /api/flag   -> tokenet (Bearer) + secret i JSON-kroppen;
+#                          svaret innehåller flaggan
+# Fönstren är korta, därför går det inte att göra manuellt - hela
+# kedjan måste köras av kod, med varje steg direkt efter det förra.
 
 import sys
 import requests
@@ -13,90 +20,54 @@ BAS_URL = sys.argv[1] if len(sys.argv) > 1 else "http://10.3.10.104:3000"
 TIMEOUT = 10  # sekunder
 
 
-def hamta_json(sokvag, parametrar=None):
-    # Gör en GET och returnerar JSON-svaret som dict, annars None.
+def skicka_json(sokvag, data=None, rubriker=None):
+    # Gör en POST (eventuellt med JSON-kropp och rubriker, t.ex.
+    # Authorization) och returnerar JSON-svaret som dict, annars None.
     try:
-        svar = requests.get(BAS_URL + sokvag, params=parametrar, timeout=TIMEOUT)
-        svar.raise_for_status()
-    except requests.exceptions.RequestException as fel:
-        print(f"FEL vid GET {sokvag}: {fel}")
-        return None
-    # .json() kastar sitt eget fel om svaret inte är giltig JSON, därför
-    # får den en egen try/except skild från nätverksfelen.
-    try:
-        data = svar.json()
-    except ValueError as fel:
-        print(f"FEL vid GET {sokvag}: svaret var inte giltig JSON ({fel})")
-        return None
-    if not isinstance(data, dict):
-        # Alla steg förväntar sig en dict - t.ex. en ren JSON-sträng
-        # ("ok") vore inte hanterbar och visar istället felet här.
-        print(f"FEL vid GET {sokvag}: oväntat svarformat:", data)
-        return None
-    return data
-
-
-def skicka_json(sokvag, data):
-    # Gör en POST med JSON och returnerar JSON-svaret som dict, annars None.
-    try:
-        svar = requests.post(BAS_URL + sokvag, json=data, timeout=TIMEOUT)
+        svar = requests.post(BAS_URL + sokvag, json=data,
+                             headers=rubriker, timeout=TIMEOUT)
         svar.raise_for_status()
     except requests.exceptions.RequestException as fel:
         print(f"FEL vid POST {sokvag}: {fel}")
+        # Om servern svarade med en feltext (t.ex. {"error": "token har
+        # gått ut"}) skriver vi ut den - den förklarar ofta exakt vad
+        # som gick fel.
+        fel_svar = getattr(fel, "response", None)
+        if fel_svar is not None:
+            print("  Servern sa:", fel_svar.text[:300])
         return None
+    # .json() kastar sitt eget fel om svaret inte är giltig JSON, därför
+    # får den en egen try/except skild från nätverksfelen.
     try:
         svar_data = svar.json()
     except ValueError as fel:
         print(f"FEL vid POST {sokvag}: svaret var inte giltig JSON ({fel})")
         return None
     if not isinstance(svar_data, dict):
+        # Alla steg förväntar sig en dict - t.ex. en ren JSON-sträng
+        # ("ok") vore inte hanterbar och visar istället felet här.
         print(f"FEL vid POST {sokvag}: oväntat svarformat:", svar_data)
         return None
     return svar_data
 
 
 def hamta_token():
-    # Steg 1: hämta en kortlivad token från API:et.
-    data = skicka_json("/token", {"spelare": "lab1"})  # JUSTERA endpoint/body
-    if data is None:
-        return None
-    token = data.get("token") or ""  # JUSTERA fältnamn + skydd mot null
-    if not token:
-        print("FEL: inget token-fält i svaret:", data)
-    return token
+    # Steg 1: skapa en kortlivad token. Inget behöver skickas med.
+    return skicka_json("/api/token")
 
 
-def hamta_ledtrad(token):
-    # Steg 2: hämta en ledtråd som vi ska tolka.
-    return hamta_json("/ledtrad", {"token": token})  # JUSTERA endpoint
+def verifiera_token(token):
+    # Steg 2: verifiera tokenet inom verifyWithinMs och få dess secret.
+    # Tokenet skickas i rubriken "Authorization: Bearer <token>".
+    return skicka_json("/api/verify",
+                       rubriker={"Authorization": "Bearer " + token})
 
 
-def tolka_ledtrad(text):
-    # Plockar ut sista talet ur ledtrådstexten, t.ex.
-    # "Fråga 12: siffran är 7" -> "7". Vi tar SISTA talet eftersom
-    # ledtråden ofta innehåller andra nummer (frågenummer) före svaret.
-    siffror = ""
-    senaste = ""
-    for tecken in text:
-        if tecken.isdigit():
-            siffror = siffror + tecken
-        elif siffror != "":
-            senaste = siffror  # talet är slut - kom ihåg det
-            siffror = ""
-    if siffror != "":
-        senaste = siffror  # texten slutade på ett tal
-    if senaste == "":
-        return text.strip()  # inget tal hittades - skicka texten rakt av
-    return senaste
-
-
-def skicka_svar(token, id_nummer, svar):
-    # Steg 3: skicka in svaret på ledtråden.
-    return skicka_json("/svar", {  # JUSTERA endpoint/body
-        "token": token,
-        "id": id_nummer,
-        "svar": svar,
-    })
+def hamta_flagga(token, secret):
+    # Steg 3: växla tokenet + secret mot flaggan, inom claimWithinMs
+    # efter verifieringen. Token i rubriken, secret i JSON-kroppen.
+    return skicka_json("/api/flag", {"secret": secret},
+                       rubriker={"Authorization": "Bearer " + token})
 
 
 def hitta_flagga(data):
@@ -126,53 +97,48 @@ def hitta_flagga(data):
     return ""
 
 
-def hamta_flagga(token):
-    # Steg 4: när kedjan är klar kan flaggan hämtas.
-    data = hamta_json("/flagga", {"token": token})  # JUSTERA endpoint
-    if data is None:
-        return None
-    # Flaggan kan heta t.ex. "flagga" eller "flag" - leta i hela svaret.
-    return hitta_flagga(data)
-
-
 def kora_kedjan():
-    # Kör alla steg i rätt ordning. Svaret från ett steg används i nästa.
-    print("Steg 1: hämtar token ...")
-    token = hamta_token()
+    # Kör alla tre steg direkt efter varandra. Svaret från ett steg
+    # används direkt i nästa - därför går det inte att göra manuellt.
+    print("Steg 1: skapar token ...")
+    token_data = hamta_token()
+    if token_data is None:
+        return None
+    token = token_data.get("token") or ""
     if not token:
+        print("FEL: inget token-fält i svaret:", token_data)
         return None
+    verify_ms = token_data.get("verifyWithinMs") or 0
+    claim_ms = token_data.get("claimWithinMs") or 0
+    print(f"  Token: {token[:8]}... (verifiera inom {verify_ms} ms,"
+          f" claim inom {claim_ms} ms)")
+    hint = token_data.get("hint") or ""
+    if hint:
+        print("  Hint:", hint)
 
-    print("Steg 2: hämtar ledtråd ...")
-    data = hamta_ledtrad(token)
-    if data is None:
+    print("Steg 2: verifierar tokenet ...")
+    verify_data = verifiera_token(token)
+    if verify_data is None:
         return None
-    id_nummer = data.get("id") or 0  # JUSTERA fältnamn
-    text = data.get("ledtrad") or data.get("text") or ""  # JUSTERA fältnamn
-    svar = tolka_ledtrad(text)
-    print(f"  Ledtråd: {text!r} -> svar: {svar!r}")
-
-    print("Steg 3: skickar svar ...")
-    resultat = skicka_svar(token, id_nummer, svar)
-    if resultat is None:
+    secret = verify_data.get("secret") or ""
+    if not secret:
+        print("FEL: ingen secret i svaret:", verify_data)
         return None
-    print("  API:ets svar:", resultat)
+    print(f"  Secret: {secret[:8]}...")
 
-    # Enligt uppgiften får vi flaggan "när hela kedjan är rätt byggd".
-    # Därför kan flaggan komma direkt i svaret på sista steget.
-    # Leta först här - bara om den inte finns här provar vi /flagga.
-    flagga = hitta_flagga(resultat)
-    if flagga:
-        return flagga
-
-    print("Steg 4: hämtar flaggan ...")
-    return hamta_flagga(token)
+    print("Steg 3: hämtar flaggan ...")
+    flag_data = hamta_flagga(token, secret)
+    if flag_data is None:
+        return None
+    return hitta_flagga(flag_data)
 
 
 def main():
     flagga = kora_kedjan()
     if not flagga:
         # Token gäller bara kort tid - hela kedjan kan ha fallit på att
-        # token hunnit gå ut. Kör därför en gång till direkt.
+        # ett tidsfönster stängdes. Kör därför en gång till direkt med
+        # en färsk token.
         print("\nProvar igen med en färsk token ...")
         flagga = kora_kedjan()
     if not flagga:
