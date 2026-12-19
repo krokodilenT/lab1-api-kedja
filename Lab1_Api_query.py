@@ -139,6 +139,86 @@ def kora_kedjan():
     return flagga
 
 
+# ============================================================
+# Framgångskonst: belöningen när hela kedjan lösts. Krokodilen
+# kommer ordagrant från den tidigare uppgiften och "SUCCESS!"
+# är renderad en gång med pyfiglet (font="slant") och inbäddad
+# som text - då behövs inte pyfiglet när programmet ska köras.
+# ============================================================
+# Krokodilteckningen från tidigare uppgift (inbäddad ordagrant):
+# huvud med öga uppe till vänster, lång svans som sveper upp till höger,
+# vatten runt fötterna, blomma i nedre vänstra hörnet.
+KROKODIL = r"""
+                                            ___.-----.______
+                                  ___.-----'::::::::::::::::`---.___
+               _.--._            (:::;,-----'~~~~~`----::::::::::.. `-.
+  _          .'_---. `--.__       `~~'                 `~`--.:::::`..  `..
+ ; `-.____.-' ' {0} ` `--._`---.____                         `:::::::: : ::
+:_^              ~   `--.___ `----.__`----.____                ~::::::.`;':
+ :`--.__,-----.___(         `---.___ `---.___  `----.___         ~|;:,' : |
+  `-.___,---.____     _,        ._  `----.____ `----.__ `-----.___;--'  ; :
+                 `---' `.  `._    `))  ,  , , `----.____.----.____   --' :|
+                       / `,--.\    `.` `  ` ` ,   ,  ,     _.--   `-----'|'
+_.~~~~~~._____    __./'_/'     :   .:----.___ ` ` ` ``  .-'      , ,  :::'
+                ///--\;  ____  :   :'    ____`---.___.--::     , ` ` ::'
+                `'           _.'   (    /______     (   `-._   `-._,-'
+   ()  ()                 .-' __.-//     /_______---'       `-._   `.
+ * *(o)'      ~~~        /////    `'       ~~~~~~      ~~ ______;   ::.
+ `\ )( /*                `'`'                            /_______   _.'
+   {()}      ,     ~~~                  ~~~~~~~~           /___.---'  --__
+    !|       `                                              ~~~
+ ~~~~~~~~
+"""
+
+# "SUCCESS!" renderad en gång med pyfiglet (font="slant") och inbäddad
+# som text - då behövs inte pyfiglet när programmet ska köras.
+SUCCESSTEXT = r"""
+   _____ __  ______________________________ __
+  / ___// / / / ____/ ____/ ____/ ___/ ___// /
+  \__ \/ / / /   / /   / __/  \__ \\__ \/ /
+ ___/ / /_/ / /___/ /___/ /___ ___/ /__/ /_/
+/____/\____/\____/\____/_____//____/____(_)
+"""
+
+
+def farglagg_krokodil(konst):
+    """Färglägger krokodilen: grön kropp, blått vatten, gult öga och en
+    rosa blomma med gul mitt i nedre vänstra hörnet. Saknas colorama
+    returneras konsten ofärgad."""
+    try:
+        from colorama import Fore, Style
+    except ImportError:
+        return konst  # colorama saknas - ingen färgläggning
+    # Vattnet (alla ~) blir blått
+    konst = konst.replace("~", Fore.BLUE + "~" + Fore.GREEN)
+    # Krokodilens öga blir gult
+    konst = konst.replace("{0}", Fore.YELLOW + "{0}" + Fore.GREEN)
+    # Blomman: rosa kronblad, gul mitt, grön stjälk
+    konst = konst.replace("* *", Fore.MAGENTA + "* *" + Fore.GREEN)
+    konst = konst.replace("(o)", Fore.YELLOW + "(o)" + Fore.GREEN)
+    konst = konst.replace("\\ )( /*", Fore.MAGENTA + "\\ )( /*" + Fore.GREEN)
+    konst = konst.replace("{()}", Fore.MAGENTA + "{()}" + Fore.GREEN)
+    konst = konst.replace("!|", Fore.MAGENTA + "!|" + Fore.GREEN)
+    return Fore.GREEN + konst + Style.RESET_ALL
+
+
+def visa_framgang():
+    # Skriver ut krokodilen och SUCCESS!-texten som belöning när
+    # hela kedjan lösts och flaggan hämtats. Anropas från main().
+    # Färgerna används om colorama finns installerad - requirements.txt
+    # innehåller bara "requests", så colorama är inget krav. Saknas den
+    # skrivs konsten utan färger.
+    try:
+        from colorama import init, Fore, Style
+    except ImportError:
+        print(KROKODIL)
+        print(SUCCESSTEXT)
+        return
+    init()  # gör så att färgerna fungerar i alla terminaler
+    print(farglagg_krokodil(KROKODIL))
+    print(Fore.GREEN + SUCCESSTEXT + Style.RESET_ALL)
+
+
 def main():
     flagga = kora_kedjan()
     if not flagga:
@@ -152,6 +232,8 @@ def main():
         sys.exit(1)  # avslutningskod 1 så att felet syns utanför skriptet
     print("\n=== FLAGGA ===")
     print(flagga)
+    # Belöningen visas först nu - hela kedjan är löst och flaggan i land.
+    visa_framgang()
 
 
 if __name__ == "__main__":

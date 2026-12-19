@@ -39,6 +39,14 @@ Varje steg används direkt i nästa, därför går det inte att göra manuellt:
 token och secret gäller bara mycket kort tid och sekvensen måste ske i
 exakt ordning.
 
+## Framgångskonsten
+
+När hela kedjan lösts och flaggan skrivits ut visas som belöning
+krokodilteckningen från den tidigare uppgiften tillsammans med en
+"SUCCESS!"-banner. Konsten färgläggs om `colorama` råkar vara
+installerad; saknas den skrivs konsten utan färger. `requirements.txt`
+innehåller fortfarande bara `requests` - colorama är aldrig ett krav.
+
 ## OBS
 
 - Flaggan skrivs ut så snart något av kedjans svar innehåller text i stil
