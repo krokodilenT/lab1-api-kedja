@@ -5,12 +5,26 @@ Skriptet `Lab1_Api_query.py` löser API-kedjan på `http://10.3.10.104:3000`
 
 ## Så kör du
 
+Om `requests` redan är installerat på maskinen räcker det att köra
+skriptet direkt (så körde jag det - `requirements.txt` innehåller bara
+`requests`):
+
+```bash
+python3 Lab1_Api_query.py
+```
+
+Annars är det rekommenderade sättet en virtuell miljö (och enligt
+uppgiften ska det gå att klona repot och göra så här):
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python3 Lab1_Api_query.py
 ```
+
+Skriptet kan också testa mot en annan adress, t.ex. en lokal testserver:
+`python3 Lab1_Api_query.py http://127.0.0.1:8791`
 
 ## Kedjan (enligt /docs och /openapi.json)
 
